@@ -8,13 +8,14 @@ type Props = {
   filters: PlaceFilters;
   onChange: (update: (f: PlaceFilters) => PlaceFilters) => void;
   onOpenTags: () => void;
+  onOpenBreak: () => void;
 };
 
 export function toggleFilterTag(f: PlaceFilters, tag: string): PlaceFilters {
   return { ...f, tags: f.tags.includes(tag) ? f.tags.filter(t => t !== tag) : [...f.tags, tag] };
 }
 
-export default function PlaceFilterBar({ filters, onChange, onOpenTags }: Props) {
+export default function PlaceFilterBar({ filters, onChange, onOpenTags, onOpenBreak }: Props) {
   return (
     <ScrollView
       horizontal
@@ -22,6 +23,13 @@ export default function PlaceFilterBar({ filters, onChange, onOpenTags }: Props)
       contentContainerStyle={styles.chips}
       keyboardShouldPersistTaps="handled"
     >
+      <FilterChip
+        icon="school-outline"
+        label={filters.breakMinutes != null ? `Przerwa · ${filters.breakMinutes} min` : 'Między zajęciami'}
+        trailing="chevron-down"
+        selected={filters.breakMinutes != null}
+        onPress={onOpenBreak}
+      />
       <FilterChip
         icon="time-outline"
         label="Otwarte teraz"

@@ -5,6 +5,8 @@ import MapView, { Marker } from 'react-native-maps';
 import PlaceFilterBar, { toggleFilterTag } from '../components/PlaceFilterBar';
 import TagFilterSheet from '../components/TagFilterSheet';
 import LocationNotice from '../components/LocationNotice';
+import BreakSheet from '../components/BreakSheet';
+import { stayMinutes } from '../utils/breakMode';
 import { usePlaces } from '../context/PlacesContext';
 import { RootNavigation } from '../navigation/types';
 import { PWR_CAMPUS, walkMinutes } from '../services/geo';
@@ -21,9 +23,12 @@ function pinColor(p: Place): string {
   return open ? pinColors.open : pinColors.closed;
 }
 
-function markerDescription(p: Place): string {
+function markerDescription(p: Place, breakMinutes: number | null): string {
   if (p.distanceKm == null) return p.address;
-  return `${p.distanceKm.toFixed(1)} km · ${walkMinutes(p.distanceKm)} min pieszo`;
+  const base = `${p.distanceKm.toFixed(1)} km · ${walkMinutes(p.distanceKm)} min pieszo`;
+  if (breakMinutes == null) return base;
+  const stay = stayMinutes(p, breakMinutes);
+  return stay == null ? base : `${base} · ~${stay} min na miejscu`;
 }
 
 export default function MapScreen() {
@@ -31,6 +36,7 @@ export default function MapScreen() {
   const navigation = useNavigation<RootNavigation>();
   const [filters, setFilters] = useState<PlaceFilters>(NO_FILTERS);
   const [tagsOpen, setTagsOpen] = useState(false);
+  const [breakOpen, setBreakOpen] = useState(false);
 
   const shown = places.filter(p =>
     Number.isFinite(p.latitude) && Number.isFinite(p.longitude) && matchesFilters(p, filters));
@@ -49,7 +55,7 @@ export default function MapScreen() {
             key={p.id}
             coordinate={{ latitude: p.latitude, longitude: p.longitude }}
             title={p.name}
-            description={markerDescription(p)}
+            description={markerDescription(p, filters.breakMinutes)}
             pinColor={pinColor(p)}
             onCalloutPress={() => navigation.navigate('Details', { placeId: p.id })}
           />
@@ -58,7 +64,12 @@ export default function MapScreen() {
 
       {/* Filtry pływają nad mapą */}
       <View style={styles.overlay} pointerEvents="box-none">
-        <PlaceFilterBar filters={filters} onChange={setFilters} onOpenTags={() => setTagsOpen(true)} />
+        <PlaceFilterBar
+          filters={filters}
+          onChange={setFilters}
+          onOpenTags={() => setTagsOpen(true)}
+          onOpenBreak={() => setBreakOpen(true)}
+        />
         <LocationNotice />
 
         {loading && (
@@ -77,7 +88,9 @@ export default function MapScreen() {
         )}
         {!loading && !error && activeCount > 0 && shown.length === 0 && (
           <View style={styles.banner}>
-            <Text style={styles.bannerText}>Nic nie pasuje do filtrów</Text>
+            <Text style={styles.bannerText}>
+              {filters.breakMinutes != null ? `Nie zdążysz nigdzie w ${filters.breakMinutes} min` : 'Nic nie pasuje do filtrów'}
+            </Text>
             <Pressable onPress={() => setFilters(NO_FILTERS)} hitSlop={8}>
               <Text style={styles.link}>Wyczyść</Text>
             </Pressable>
@@ -92,6 +105,13 @@ export default function MapScreen() {
           </View>
         )}
       </View>
+
+      <BreakSheet
+        visible={breakOpen}
+        selected={filters.breakMinutes}
+        onSelect={m => setFilters(f => ({ ...f, breakMinutes: m }))}
+        onClose={() => setBreakOpen(false)}
+      />
 
       <TagFilterSheet
         visible={tagsOpen}

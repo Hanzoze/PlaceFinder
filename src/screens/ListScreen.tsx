@@ -6,6 +6,8 @@ import PlaceCard from '../components/PlaceCard';
 import PlaceFilterBar, { toggleFilterTag } from '../components/PlaceFilterBar';
 import TagFilterSheet from '../components/TagFilterSheet';
 import LocationNotice from '../components/LocationNotice';
+import BreakSheet from '../components/BreakSheet';
+import { returnTime, stayMinutes } from '../utils/breakMode';
 import { usePlaces } from '../context/PlacesContext';
 import { useProfile } from '../hooks/useProfile';
 import { RootNavigation } from '../navigation/types';
@@ -27,6 +29,7 @@ export default function ListScreen() {
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<PlaceFilters>(NO_FILTERS);
   const [tagsOpen, setTagsOpen] = useState(false);
+  const [breakOpen, setBreakOpen] = useState(false);
 
   if (loading && places.length === 0) {
     return <View style={styles.center}><ActivityIndicator size="large" color="#3355aa" /></View>;
@@ -72,7 +75,12 @@ export default function ListScreen() {
           )}
         </View>
 
-        <PlaceFilterBar filters={filters} onChange={setFilters} onOpenTags={() => setTagsOpen(true)} />
+        <PlaceFilterBar
+          filters={filters}
+          onChange={setFilters}
+          onOpenTags={() => setTagsOpen(true)}
+          onOpenBreak={() => setBreakOpen(true)}
+        />
         <LocationNotice />
       </View>
 
@@ -88,6 +96,7 @@ export default function ListScreen() {
             onToggleFavorite={() => (isFavorite(item.id)
               ? confirmRemoveFavorite(item.name, () => toggleFavorite(item.id))
               : toggleFavorite(item.id))}
+            stay={filters.breakMinutes != null ? stayMinutes(item, filters.breakMinutes) : undefined}
           />
         )}
         refreshing={loading}
@@ -97,7 +106,10 @@ export default function ListScreen() {
         ListHeaderComponent={
           <View style={styles.toolbar}>
             <View style={styles.countWrap}>
-              <Text style={styles.count}>{narrowed ? `Wyniki: ${filtered.length}` : `${filtered.length} lokali`}</Text>
+              <Text style={styles.count}>
+                {narrowed ? `Wyniki: ${filtered.length}` : `${filtered.length} lokali`}
+                {filters.breakMinutes != null ? ` · powrót ${returnTime(filters.breakMinutes)}` : ''}
+              </Text>
               {activeCount > 0 && (
                 <Pressable onPress={() => setFilters(f => ({ ...NO_FILTERS, sortBy: f.sortBy }))} hitSlop={8}>
                   <Text style={styles.clear}>Wyczyść</Text>
@@ -126,10 +138,19 @@ export default function ListScreen() {
           <View style={styles.emptyBox}>
             <Ionicons name="search-outline" size={36} color="#c9d3ea" />
             <Text style={styles.empty}>
-              {narrowed ? 'Nic nie pasuje – zmień wyszukiwanie albo filtry' : 'Brak lokali w pobliżu'}
+              {filters.breakMinutes != null
+                ? `Nie zdążysz nigdzie w ${filters.breakMinutes} min – wybierz dłuższą przerwę`
+                : narrowed ? 'Nic nie pasuje – zmień wyszukiwanie albo filtry' : 'Brak lokali w pobliżu'}
             </Text>
           </View>
         }
+      />
+
+      <BreakSheet
+        visible={breakOpen}
+        selected={filters.breakMinutes}
+        onSelect={m => setFilters(f => ({ ...f, breakMinutes: m }))}
+        onClose={() => setBreakOpen(false)}
       />
 
       <TagFilterSheet
