@@ -16,7 +16,12 @@ export const colors = {
   star: '#f5a623',
 };
 
-// Cień działa na Androidzie (elevation) i na iPhonie (shadow*)
+export const pinColors = {
+  open: '#0072B2',    
+  closed: '#D55E00',  
+  unknown: '#F0E442', 
+};
+
 export const cardShadow = {
   elevation: 3,
   shadowColor: colors.text,

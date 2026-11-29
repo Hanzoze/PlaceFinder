@@ -7,18 +7,17 @@ import TagFilterSheet from '../components/TagFilterSheet';
 import { usePlaces } from '../context/PlacesContext';
 import { RootNavigation } from '../navigation/types';
 import { PWR_CAMPUS, walkMinutes } from '../services/geo';
-import { cardShadow, colors } from '../theme';
+import { cardShadow, colors, pinColors } from '../theme';
 import { Place } from '../types/place';
 import { activeFilterCount, matchesFilters, NO_FILTERS, PlaceFilters, tagCounts } from '../utils/filters';
 import { isOpenNow } from '../utils/workingHours';
 
-// TODO (osoba 2): tryb "między zajęciami"
 const DELTA = { latitudeDelta: 0.02, longitudeDelta: 0.02 };
 
 function pinColor(p: Place): string {
   const open = isOpenNow(p.workingHours);
-  if (open == null) return colors.primary;
-  return open ? colors.open : colors.closed;
+  if (open == null) return pinColors.unknown;
+  return open ? pinColors.open : pinColors.closed;
 }
 
 function markerDescription(p: Place): string {
