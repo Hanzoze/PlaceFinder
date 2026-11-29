@@ -1,7 +1,8 @@
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
+import PlaceTagSheet from '../components/PlaceTagSheet';
 import { usePlaces } from '../context/PlacesContext';
 import { useProfile } from '../hooks/useProfile';
 import { RootStackParamList } from '../navigation/types';
@@ -10,7 +11,7 @@ import { cardShadow, colors } from '../theme';
 import { Place } from '../types/place';
 import { confirmRemoveFavorite } from '../utils/confirm';
 import { formatPrice } from '../utils/price';
-import { TAG_LABELS } from '../utils/tags';
+import { peopleLabel, TAG_LABELS } from '../utils/tags';
 import { isOpenNow, todayHours, weekSchedule } from '../utils/workingHours';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Details'>;
@@ -24,8 +25,9 @@ function mapsUrl(p: Place): string {
 }
 
 export default function DetailsScreen({ route, navigation }: Props) {
-  const { places } = usePlaces();
+  const { places, userTagCounts, myTags, userTagsError, canTag } = usePlaces();
   const place = places.find(p => p.id === route.params.placeId);
+  const [tagSheetOpen, setTagSheetOpen] = useState(false);
   const { isFavorite, toggleFavorite, error: favoriteError } = useProfile();
 
   useLayoutEffect(() => {
@@ -99,13 +101,40 @@ export default function DetailsScreen({ route, navigation }: Props) {
           {favoriteError && <Text style={styles.error}>{favoriteError}</Text>}
         </View>
 
-        {!!place.tags?.length && (
-          <View style={styles.tags}>
-            {place.tags.map(t => (
-              <Text key={t} style={styles.tag}>{TAG_LABELS[t] ?? t}</Text>
-            ))}
-          </View>
-        )}
+        <View style={styles.tagsBlock}>
+          {!!place.tags?.length && (
+            <View style={styles.tags}>
+              {place.tags.map(t => {
+                const fromUsers = place.userTags?.includes(t);
+                const n = userTagCounts[place.id]?.[t] ?? 0;
+                return (
+                  <View
+                    key={t}
+                    style={styles.tag}
+                    accessibilityLabel={fromUsers ? `${TAG_LABELS[t] ?? t}, potwierdziło ${peopleLabel(n)}` : undefined}
+                  >
+                    {fromUsers && <Ionicons name="people" size={13} color={colors.primary} />}
+                    <Text style={styles.tagText}>{TAG_LABELS[t] ?? t}</Text>
+                    {fromUsers && <Text style={styles.tagCount}>{n}</Text>}
+                  </View>
+                );
+              })}
+            </View>
+          )}
+          <Pressable
+            style={({ pressed }) => [styles.addTag, pressed && styles.pressed]}
+            onPress={() => (canTag
+              ? setTagSheetOpen(true)
+              : Alert.alert('Zaloguj się', 'Tagi mogą dodawać tylko osoby zalogowane przez Google.'))}
+            accessibilityRole="button"
+          >
+            <Ionicons name={myTags[place.id]?.length ? 'pricetags' : 'pricetags-outline'} size={16} color={colors.primary} />
+            <Text style={styles.addTagText}>
+              {myTags[place.id]?.length ? `Twoje tagi (${myTags[place.id].length})` : 'Dodaj tagi'}
+            </Text>
+          </Pressable>
+          {userTagsError && <Text style={styles.error}>{userTagsError}</Text>}
+        </View>
 
         <View style={styles.actions}>
           {actions.map(a => (
@@ -148,6 +177,14 @@ export default function DetailsScreen({ route, navigation }: Props) {
           <Ionicons name="people-outline" size={18} color="#fff" />
           <Text style={styles.voteButtonText}>Dodaj do głosowania w grupie</Text>
         </Pressable>
+
+        <PlaceTagSheet
+          visible={tagSheetOpen}
+          placeId={place.id}
+          mine={myTags[place.id] ?? []}
+          counts={userTagCounts[place.id] ?? {}}
+          onClose={() => setTagSheetOpen(false)}
+        />
 
         {place.workingHours && (
           <View style={styles.card}>
@@ -200,10 +237,18 @@ const styles = StyleSheet.create({
   ratingText: { fontWeight: '700', color: colors.text },
   error: { color: colors.closed, fontSize: 13 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  tagsBlock: { gap: 10, alignItems: 'flex-start' },
   tag: {
-    backgroundColor: colors.primarySoft, color: colors.primary, borderRadius: 12, overflow: 'hidden',
-    paddingVertical: 4, paddingHorizontal: 10, fontSize: 13, fontWeight: '500',
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: colors.primarySoft, borderRadius: 12, paddingVertical: 4, paddingHorizontal: 10,
   },
+  tagText: { color: colors.primary, fontSize: 13, fontWeight: '500' },
+  tagCount: { color: colors.primary, fontSize: 12, opacity: 0.7 },
+  addTag: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 12,
+    borderRadius: 14, borderWidth: 1, borderColor: colors.primary, borderStyle: 'dashed',
+  },
+  addTagText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
   actions: { flexDirection: 'row', gap: 10 },
   action: {
     flex: 1, alignItems: 'center', gap: 6, paddingVertical: 12,
