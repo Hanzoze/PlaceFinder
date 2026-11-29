@@ -1,30 +1,30 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { Place } from '../types/place';
-import { fetchPlaces } from '../services/places';
-import { Coords, getUserLocation, distanceKm } from '../services/geo';
+import { fetchPlaces, placesErrorMessage } from '../services/places';
+import { Coords, distanceKm, getUserLocation, UserLocation } from '../services/geo';
 
-async function loadNearby(): Promise<{ location: Coords; places: Place[] }> {
-  const [me, result] = await Promise.all([getUserLocation(), fetchPlaces()]);
-  const places = result
+function withDistances(places: Place[], me: Coords): Place[] {
+  return places
     .map(p => ({ ...p, distanceKm: distanceKm(me, p) }))
     .sort((a, b) => a.distanceKm - b.distanceKm);
-  return { location: me, places };
 }
 
 export function useNearbyPlaces() {
-  const [places, setPlaces] = useState<Place[]>([]);
-  const [location, setLocation] = useState<Coords | null>(null);
+  const [rawPlaces, setRawPlaces] = useState<Place[]>([]);
+  const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const statusRef = useRef<UserLocation['status'] | null>(null);
 
   // setState tylko w callbackach .then/.catch, żeby dało się to wołać w useEffect (react-hooks/set-state-in-effect)
   const fetchAll = useCallback(() =>
-    loadNearby()
-      .then(r => {
-        setLocation(r.location);
-        setPlaces(r.places);
+    Promise.all([getUserLocation(), fetchPlaces()])
+      .then(([loc, result]) => {
+        setUserLocation(loc);
+        setRawPlaces(result);
       })
-      .catch(e => setError(e instanceof Error ? e.message : 'Nieznany błąd'))
+      .catch(e => setError(placesErrorMessage(e)))
       .finally(() => setLoading(false)),
   []);
 
@@ -34,7 +34,34 @@ export function useNearbyPlaces() {
     return fetchAll();
   }, [fetchAll]);
 
+  const refreshLocation = useCallback((askPermission = true) =>
+    getUserLocation(askPermission).then(setUserLocation),
+  []);
+
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
-  return { places, location, loading, error, reload };
+  useEffect(() => { statusRef.current = userLocation?.status ?? null; }, [userLocation]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      const status = statusRef.current;
+      if (state === 'active' && status && status !== 'ok' && status !== 'far') refreshLocation(false);
+    });
+    return () => sub.remove();
+  }, [refreshLocation]);
+
+  const places = useMemo(
+    () => (userLocation ? withDistances(rawPlaces, userLocation.coords) : rawPlaces),
+    [rawPlaces, userLocation],
+  );
+
+  return {
+    places,
+    location: userLocation?.coords ?? null,
+    locationStatus: userLocation?.status ?? null,
+    loading,
+    error,
+    reload,
+    refreshLocation,
+  };
 }

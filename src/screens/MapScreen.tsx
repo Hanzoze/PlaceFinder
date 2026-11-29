@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import MapView, { Marker } from 'react-native-maps';
 import PlaceFilterBar, { toggleFilterTag } from '../components/PlaceFilterBar';
 import TagFilterSheet from '../components/TagFilterSheet';
+import LocationNotice from '../components/LocationNotice';
 import { usePlaces } from '../context/PlacesContext';
 import { RootNavigation } from '../navigation/types';
 import { PWR_CAMPUS, walkMinutes } from '../services/geo';
@@ -58,17 +59,31 @@ export default function MapScreen() {
       {/* Filtry pływają nad mapą */}
       <View style={styles.overlay} pointerEvents="box-none">
         <PlaceFilterBar filters={filters} onChange={setFilters} onOpenTags={() => setTagsOpen(true)} />
+        <LocationNotice />
 
         {loading && (
           <View style={styles.banner}><ActivityIndicator color={colors.primary} /></View>
         )}
         {error && !loading && (
           <View style={styles.banner}>
-            <Text style={styles.bannerText}>Nie udało się pobrać lokali</Text>
+            <Text style={[styles.bannerText, styles.bannerError]}>{error}</Text>
             <Pressable onPress={reload}><Text style={styles.link}>Spróbuj ponownie</Text></Pressable>
           </View>
         )}
-        {!loading && !error && activeCount > 0 && (
+        {!loading && !error && places.length > 0 && shown.length === 0 && activeCount === 0 && (
+          <View style={styles.banner}>
+            <Text style={styles.bannerText}>Brak lokali z poprawną lokalizacją na mapie</Text>
+          </View>
+        )}
+        {!loading && !error && activeCount > 0 && shown.length === 0 && (
+          <View style={styles.banner}>
+            <Text style={styles.bannerText}>Nic nie pasuje do filtrów</Text>
+            <Pressable onPress={() => setFilters(NO_FILTERS)} hitSlop={8}>
+              <Text style={styles.link}>Wyczyść</Text>
+            </Pressable>
+          </View>
+        )}
+        {!loading && !error && activeCount > 0 && shown.length > 0 && (
           <View style={styles.banner}>
             <Text style={styles.bannerText}>Na mapie: {shown.length}</Text>
             <Pressable onPress={() => setFilters(NO_FILTERS)} hitSlop={8}>
@@ -99,5 +114,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, borderRadius: 20, paddingVertical: 8, paddingHorizontal: 14, ...cardShadow,
   },
   bannerText: { color: colors.text, fontWeight: '600' },
+  bannerError: { flexShrink: 1 },
   link: { color: colors.primary, fontWeight: '700' },
 });

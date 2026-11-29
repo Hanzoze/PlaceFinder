@@ -5,6 +5,7 @@ import { Ionicons } from '@react-native-vector-icons/ionicons';
 import PlaceCard from '../components/PlaceCard';
 import PlaceFilterBar, { toggleFilterTag } from '../components/PlaceFilterBar';
 import TagFilterSheet from '../components/TagFilterSheet';
+import LocationNotice from '../components/LocationNotice';
 import { usePlaces } from '../context/PlacesContext';
 import { useProfile } from '../hooks/useProfile';
 import { RootNavigation } from '../navigation/types';
@@ -34,7 +35,7 @@ export default function ListScreen() {
   if (error) {
     return (
       <View style={styles.center}>
-        <Text>Nie udało się pobrać lokali</Text>
+        <Ionicons name="cloud-offline-outline" size={40} color="#c9d3ea" />
         <Text style={styles.errorDetail}>{error}</Text>
         <Pressable onPress={reload}><Text style={styles.retry}>Spróbuj ponownie</Text></Pressable>
       </View>
@@ -72,6 +73,7 @@ export default function ListScreen() {
         </View>
 
         <PlaceFilterBar filters={filters} onChange={setFilters} onOpenTags={() => setTagsOpen(true)} />
+        <LocationNotice />
       </View>
 
       <FlatList
@@ -146,7 +148,7 @@ export default function ListScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f4f6fb' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  errorDetail: { color: '#999', fontSize: 12, textAlign: 'center', paddingHorizontal: 24 },
+  errorDetail: { color: '#5b6785', fontSize: 14, textAlign: 'center', paddingHorizontal: 24 },
   retry: { color: '#3355aa', fontWeight: '600' },
 
   // Biały pasek z wyszukiwarką i filtrami, na całą szerokość

@@ -17,9 +17,9 @@ export const colors = {
 };
 
 export const pinColors = {
-  open: '#0072B2',    
-  closed: '#D55E00',  
-  unknown: '#F0E442', 
+  open: '#0072B2',
+  closed: '#D55E00',
+  unknown: '#F0E442',
 };
 
 export const cardShadow = {

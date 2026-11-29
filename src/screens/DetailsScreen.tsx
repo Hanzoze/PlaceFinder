@@ -1,5 +1,5 @@
 import { useLayoutEffect } from 'react';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
 import { usePlaces } from '../context/PlacesContext';
@@ -38,11 +38,19 @@ export default function DetailsScreen({ route, navigation }: Props) {
 
   const open = isOpenNow(place.workingHours);
   const favorite = isFavorite(place.id);
-  const actions: { label: string; icon: IoniconsIconName; url?: string }[] = [
-    { label: 'Zadzwoń', icon: 'call-outline', url: place.phone ? `tel:${place.phone}` : undefined },
-    { label: 'Strona', icon: 'globe-outline', url: place.website ? websiteUrl(place.website) : undefined },
-    { label: 'Trasa', icon: 'navigate-outline', url: mapsUrl(place) },
+  const actions: { label: string; icon: IoniconsIconName; url?: string; failure: string }[] = [
+    {
+      label: 'Zadzwoń', icon: 'call-outline', url: place.phone ? `tel:${place.phone}` : undefined,
+      failure: `Na tym urządzeniu nie można wykonać połączenia. Numer: ${place.phone ?? ''}`,
+    },
+    {
+      label: 'Strona', icon: 'globe-outline', url: place.website ? websiteUrl(place.website) : undefined,
+      failure: 'Nie udało się otworzyć strony lokalu.',
+    },
+    { label: 'Trasa', icon: 'navigate-outline', url: mapsUrl(place), failure: 'Nie udało się otworzyć map.' },
   ];
+  const openAction = (url: string, failure: string) =>
+    Linking.openURL(url).catch(() => Alert.alert('Nie można otworzyć', failure));
   const onHeart = () => (favorite
     ? confirmRemoveFavorite(place.name, () => toggleFavorite(place.id))
     : toggleFavorite(place.id));
@@ -104,7 +112,7 @@ export default function DetailsScreen({ route, navigation }: Props) {
             <Pressable
               key={a.label}
               disabled={!a.url}
-              onPress={() => a.url && Linking.openURL(a.url).catch(() => {})}
+              onPress={() => a.url && openAction(a.url, a.failure)}
               style={({ pressed }) => [styles.action, !a.url && styles.disabled, pressed && styles.pressed]}
             >
               <View style={styles.actionIcon}>
