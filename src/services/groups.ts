@@ -8,6 +8,7 @@ import {
 } from 'firebase/firestore';
 import { Group, Vote } from '../types/group';
 import { db, ensureSignedIn } from './firebase';
+import { firestoreErrorMessage } from '../utils/errors';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // bez 0/O i 1/I, żeby nie mylić przy przepisywaniu
 const CODE_LENGTH = 6;
@@ -153,8 +154,5 @@ export function subscribeMyGroups(uid: string, onChange: (groups: Group[]) => vo
 // Komunikat do pokazania w UI
 export function groupErrorMessage(e: unknown): string {
   if (e instanceof GroupError) return e.message;
-  const code = (e as FirestoreError)?.code;
-  if (code === 'permission-denied') return 'Brak dostępu do tej grupy';
-  if (code === 'unavailable') return 'Brak połączenia z internetem';
-  return e instanceof Error ? e.message : 'Nieznany błąd';
+  return firestoreErrorMessage(e, { 'permission-denied': 'Brak dostępu do tej grupy.' });
 }

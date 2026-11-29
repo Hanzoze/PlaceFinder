@@ -5,6 +5,9 @@ import { Ionicons } from '@react-native-vector-icons/ionicons';
 import PlaceCard from '../components/PlaceCard';
 import PlaceFilterBar, { toggleFilterTag } from '../components/PlaceFilterBar';
 import TagFilterSheet from '../components/TagFilterSheet';
+import LocationNotice from '../components/LocationNotice';
+import BreakSheet from '../components/BreakSheet';
+import { returnTime, stayMinutes } from '../utils/breakMode';
 import { usePlaces } from '../context/PlacesContext';
 import { useProfile } from '../hooks/useProfile';
 import { RootNavigation } from '../navigation/types';
@@ -26,6 +29,7 @@ export default function ListScreen() {
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<PlaceFilters>(NO_FILTERS);
   const [tagsOpen, setTagsOpen] = useState(false);
+  const [breakOpen, setBreakOpen] = useState(false);
 
   if (loading && places.length === 0) {
     return <View style={styles.center}><ActivityIndicator size="large" color="#3355aa" /></View>;
@@ -34,7 +38,7 @@ export default function ListScreen() {
   if (error) {
     return (
       <View style={styles.center}>
-        <Text>Nie udało się pobrać lokali</Text>
+        <Ionicons name="cloud-offline-outline" size={40} color="#c9d3ea" />
         <Text style={styles.errorDetail}>{error}</Text>
         <Pressable onPress={reload}><Text style={styles.retry}>Spróbuj ponownie</Text></Pressable>
       </View>
@@ -71,7 +75,13 @@ export default function ListScreen() {
           )}
         </View>
 
-        <PlaceFilterBar filters={filters} onChange={setFilters} onOpenTags={() => setTagsOpen(true)} />
+        <PlaceFilterBar
+          filters={filters}
+          onChange={setFilters}
+          onOpenTags={() => setTagsOpen(true)}
+          onOpenBreak={() => setBreakOpen(true)}
+        />
+        <LocationNotice />
       </View>
 
       <FlatList
@@ -86,6 +96,7 @@ export default function ListScreen() {
             onToggleFavorite={() => (isFavorite(item.id)
               ? confirmRemoveFavorite(item.name, () => toggleFavorite(item.id))
               : toggleFavorite(item.id))}
+            stay={filters.breakMinutes != null ? stayMinutes(item, filters.breakMinutes) : undefined}
           />
         )}
         refreshing={loading}
@@ -95,7 +106,10 @@ export default function ListScreen() {
         ListHeaderComponent={
           <View style={styles.toolbar}>
             <View style={styles.countWrap}>
-              <Text style={styles.count}>{narrowed ? `Wyniki: ${filtered.length}` : `${filtered.length} lokali`}</Text>
+              <Text style={styles.count}>
+                {narrowed ? `Wyniki: ${filtered.length}` : `${filtered.length} lokali`}
+                {filters.breakMinutes != null ? ` · powrót ${returnTime(filters.breakMinutes)}` : ''}
+              </Text>
               {activeCount > 0 && (
                 <Pressable onPress={() => setFilters(f => ({ ...NO_FILTERS, sortBy: f.sortBy }))} hitSlop={8}>
                   <Text style={styles.clear}>Wyczyść</Text>
@@ -124,10 +138,19 @@ export default function ListScreen() {
           <View style={styles.emptyBox}>
             <Ionicons name="search-outline" size={36} color="#c9d3ea" />
             <Text style={styles.empty}>
-              {narrowed ? 'Nic nie pasuje – zmień wyszukiwanie albo filtry' : 'Brak lokali w pobliżu'}
+              {filters.breakMinutes != null
+                ? `Nie zdążysz nigdzie w ${filters.breakMinutes} min – wybierz dłuższą przerwę`
+                : narrowed ? 'Nic nie pasuje – zmień wyszukiwanie albo filtry' : 'Brak lokali w pobliżu'}
             </Text>
           </View>
         }
+      />
+
+      <BreakSheet
+        visible={breakOpen}
+        selected={filters.breakMinutes}
+        onSelect={m => setFilters(f => ({ ...f, breakMinutes: m }))}
+        onClose={() => setBreakOpen(false)}
       />
 
       <TagFilterSheet
@@ -146,7 +169,7 @@ export default function ListScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f4f6fb' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  errorDetail: { color: '#999', fontSize: 12, textAlign: 'center', paddingHorizontal: 24 },
+  errorDetail: { color: '#5b6785', fontSize: 14, textAlign: 'center', paddingHorizontal: 24 },
   retry: { color: '#3355aa', fontWeight: '600' },
 
   // Biały pasek z wyszukiwarką i filtrami, na całą szerokość

@@ -1,7 +1,8 @@
 // Profil użytkownika w Firestore. Reguły dostępu: firestore.rules.
 //   users/{uid} – favoritePlaceIds (ulubione lokale), preferredTags („Czego szukam”, klucze z TAG_LABELS)
 // uid jak w grupach: konto Google albo anonimowe w trybie demo.
-import { arrayRemove, arrayUnion, doc, FirestoreError, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import { firestoreErrorMessage } from '../utils/errors';
 import { db, ensureSignedIn } from './firebase';
 
 export const MAX_FAVORITES = 100; // limit z firestore.rules
@@ -40,8 +41,5 @@ export function setPreferredTags(tags: string[]): Promise<void> {
 
 // Komunikat do pokazania w UI
 export function profileErrorMessage(e: unknown): string {
-  const code = (e as FirestoreError)?.code;
-  if (code === 'permission-denied') return 'Brak dostępu do profilu';
-  if (code === 'unavailable') return 'Brak połączenia z internetem';
-  return e instanceof Error ? e.message : 'Nieznany błąd';
+  return firestoreErrorMessage(e, { 'permission-denied': 'Brak dostępu do profilu.' }, 'Nie udało się zapisać zmian. Spróbuj ponownie.');
 }

@@ -11,9 +11,10 @@ type Props = {
   onPress?: () => void;
   favorite?: boolean;
   onToggleFavorite?: () => void;   // bez tego serduszko się nie pokazuje
+  stay?: number | null;
 };
 
-export default function PlaceCard({ place, onPress, favorite, onToggleFavorite }: Props) {
+export default function PlaceCard({ place, onPress, favorite, onToggleFavorite, stay }: Props) {
   const open = isOpenNow(place.workingHours);
   const hours = todayHours(place.workingHours);
   const price = place.priceFromPln != null || place.priceLevel ? formatPrice(place) : null;
@@ -38,6 +39,12 @@ export default function PlaceCard({ place, onPress, favorite, onToggleFavorite }
           <View style={[styles.pill, styles.pillBottom]}>
             <Ionicons name="walk" size={13} color="#333" />
             <Text style={styles.pillDark}>{walkMinutes(place.distanceKm)} min</Text>
+          </View>
+        )}
+        {stay != null && (
+          <View style={[styles.pill, styles.pillStay]}>
+            <Ionicons name="cafe" size={13} color="#fff" />
+            <Text style={styles.pillText}>~{stay} min na miejscu</Text>
           </View>
         )}
         {onToggleFavorite && (
@@ -104,6 +111,7 @@ const styles = StyleSheet.create({
   },
   pillLeft: { left: 10 },
   pillBottom: { top: undefined, bottom: 10, left: 10 },
+  pillStay: { top: undefined, bottom: 10, right: 10, backgroundColor: '#3355aa' },
   heart: {
     position: 'absolute', top: 8, right: 8, width: 36, height: 36, borderRadius: 18,
     alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.95)',

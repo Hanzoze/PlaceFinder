@@ -11,6 +11,24 @@ service cloud.firestore {
     match /places/{placeId} {
       allow read: if true;
       allow write: if false;
+
+      match /userTags/{userId} {
+        allow create, update: if signedIn()
+          && uid() == userId
+          && request.auth.token.firebase.sign_in_provider != 'anonymous'
+          && exists(/databases/$(database)/documents/places/$(placeId))
+          && request.resource.data.keys().hasOnly(['tags', 'updatedAt'])
+          && request.resource.data.tags is list
+          && request.resource.data.tags.size() > 0
+          && request.resource.data.tags.size() <= 16
+          && request.resource.data.tags.hasOnly(['wifi', 'sockets', 'quiet', 'laptop_friendly', 'coffee', 'lunch', 'sweets', 'polish', 'asian', 'takeaway', 'board_games', 'dog_friendly', 'early', 'late', 'weekend', 'top_rated'])
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if signedIn() && uid() == userId;
+      }
+    }
+
+    match /{path=**}/userTags/{userId} {
+      allow read: if true;
     }
 
     // Kod zaproszenia -> groupId. Da się pobrać znając kod, ale nie da się wylistować kodów.

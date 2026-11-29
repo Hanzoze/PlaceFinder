@@ -19,3 +19,14 @@ export const TAG_LABELS: Record<string, string> = {
   weekend: 'Otwarte w weekend',
   top_rated: 'Wysoko oceniane',
 };
+
+export const USER_TAGS = Object.keys(TAG_LABELS);
+export const USER_TAG_THRESHOLD = 2;
+
+export function peopleLabel(n: number): string {
+  if (n === 1) return '1 osoba';
+  const lastTwo = n % 100;
+  const last = n % 10;
+  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return `${n} osoby`;
+  return `${n} osób`;
+}

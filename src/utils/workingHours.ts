@@ -42,3 +42,21 @@ export function isOpenNow(hours?: WorkingHours, now = new Date()): boolean | und
     return current >= s && current < e;
   });
 }
+
+export function minutesUntilClose(hours?: WorkingHours, now = new Date()): number | undefined {
+  const today = todayHours(hours, now);
+  if (!today) return undefined;
+  if (/zamknięte/i.test(today)) return 0;
+  if (/całodobowo|24/i.test(today)) return Infinity;
+
+  const current = now.getHours() * 60 + now.getMinutes();
+  for (const range of today.split(',')) {
+    const [start, end] = range.split(/[–-]/).map(s => s.trim());
+    if (!start || !end) continue;
+    const s = toMinutes(start);
+    let e = toMinutes(end);
+    if (e <= s) e += 24 * 60;
+    if (current >= s && current < e) return e - current;
+  }
+  return 0;
+}

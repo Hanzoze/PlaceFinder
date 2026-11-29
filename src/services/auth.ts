@@ -24,13 +24,30 @@ export const DEMO_USER: AuthUser = {
 
 let configured = false;
 
+export class AuthError extends Error {}
+
 async function google() {
-  const { GoogleSignin } = await import('@react-native-google-signin/google-signin');
+  const lib = await import('@react-native-google-signin/google-signin');
   if (!configured) {
-    GoogleSignin.configure({ webClientId: WEB_CLIENT_ID });
+    lib.GoogleSignin.configure({ webClientId: WEB_CLIENT_ID });
     configured = true;
   }
-  return GoogleSignin;
+  return lib;
+}
+
+const FIREBASE_AUTH_MESSAGES: Record<string, string> = {
+  'auth/network-request-failed': 'Brak połączenia z internetem. Sprawdź sieć i spróbuj ponownie.',
+  'auth/too-many-requests': 'Zbyt wiele prób logowania. Spróbuj ponownie później.',
+  'auth/user-disabled': 'To konto zostało zablokowane.',
+  'auth/invalid-credential': 'Nie udało się zweryfikować konta Google. Spróbuj ponownie.',
+};
+
+function authErrorMessage(e: unknown, codes: { IN_PROGRESS: string; PLAY_SERVICES_NOT_AVAILABLE: string }): string {
+  const code = (e as { code?: string })?.code;
+  if (code === codes.IN_PROGRESS) return 'Logowanie jest już w toku.';
+  if (code === codes.PLAY_SERVICES_NOT_AVAILABLE) return 'Usługi Google Play są niedostępne lub wymagają aktualizacji.';
+  if (code === '7' || code === 'NETWORK_ERROR') return FIREBASE_AUTH_MESSAGES['auth/network-request-failed'];
+  return (code && FIREBASE_AUTH_MESSAGES[code]) ?? 'Nie udało się zalogować. Spróbuj ponownie.';
 }
 
 async function firebaseAuth() {
@@ -64,19 +81,26 @@ export function subscribeAuth(cb: (u: AuthUser | null) => void): () => void {
 /** Zwraca użytkownika albo null, gdy anulowano. W trybie realnym stan i tak przyjdzie z subscribeAuth. */
 export async function signInWithGoogle(): Promise<AuthUser | null> {
   if (DEMO_MODE) return DEMO_USER;
-  const GoogleSignin = await google();
-  await GoogleSignin.hasPlayServices();
-  const res = await GoogleSignin.signIn();
-  const idToken = res.data?.idToken;
-  if (!idToken) return null;
-  const { auth, GoogleAuthProvider, signInWithCredential } = await firebaseAuth();
-  const cred = await signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
-  return toAuthUser(cred.user);
+  const { GoogleSignin, statusCodes, isCancelledResponse } = await google();
+  try {
+    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    const res = await GoogleSignin.signIn();
+    if (isCancelledResponse(res)) return null;
+    const idToken = res.data?.idToken;
+    if (!idToken) throw new AuthError('Nie udało się pobrać danych konta Google. Spróbuj ponownie.');
+    const { auth, GoogleAuthProvider, signInWithCredential } = await firebaseAuth();
+    const cred = await signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
+    return toAuthUser(cred.user);
+  } catch (e) {
+    if (e instanceof AuthError) throw e;
+    if ((e as { code?: string })?.code === statusCodes.SIGN_IN_CANCELLED) return null;
+    throw new AuthError(authErrorMessage(e, statusCodes));
+  }
 }
 
 export async function signOutUser(): Promise<void> {
   if (DEMO_MODE) return;
-  const GoogleSignin = await google();
+  const { GoogleSignin } = await google();
   const { auth, signOut } = await firebaseAuth();
   await GoogleSignin.signOut();
   await signOut(auth);

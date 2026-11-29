@@ -1,3 +1,4 @@
+import { Alert } from 'react-native';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { AuthUser, DEMO_MODE, signInWithGoogle, signOutUser, subscribeAuth } from '../services/auth';
 
@@ -42,6 +43,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await signOutUser();
       setUser(null);
+    } catch {
+      Alert.alert('Nie udało się wylogować', 'Sprawdź połączenie z internetem i spróbuj ponownie.');
     } finally {
       setBusy(false);
     }

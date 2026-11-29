@@ -1,5 +1,6 @@
 import { Place } from '../types/place';
 import { isOpenNow } from './workingHours';
+import { stayMinutes } from './breakMode';
 
 export type SortBy = 'distance' | 'rating';
 
@@ -7,17 +8,19 @@ export type PlaceFilters = {
   openNow: boolean;
   tags: string[];     // wybrane tagi – lokal musi mieć wszystkie
   sortBy: SortBy;
+  breakMinutes: number | null;
 };
 
-export const NO_FILTERS: PlaceFilters = { openNow: false, tags: [], sortBy: 'distance' };
+export const NO_FILTERS: PlaceFilters = { openNow: false, tags: [], sortBy: 'distance', breakMinutes: null };
 
 export function activeFilterCount(f: PlaceFilters): number {
-  return (f.openNow ? 1 : 0) + f.tags.length;
+  return (f.openNow ? 1 : 0) + f.tags.length + (f.breakMinutes != null ? 1 : 0);
 }
 
 export function matchesFilters(p: Place, f: PlaceFilters): boolean {
   const tags = p.tags ?? [];
   if (f.openNow && isOpenNow(p.workingHours) !== true) return false;
+  if (f.breakMinutes != null && stayMinutes(p, f.breakMinutes) == null) return false;
   return f.tags.every(t => tags.includes(t));
 }
 

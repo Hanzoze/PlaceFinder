@@ -19,6 +19,7 @@ export type Place = {
   reviewCount?: number;
   categories?: string[];
   tags?: string[];            // wifi | sockets | quiet | laptop_friendly
+  userTags?: string[];
   workingHours?: WorkingHours;
   photoUrl?: string;
   phone?: string;
